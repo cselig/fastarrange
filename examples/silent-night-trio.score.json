@@ -1,0 +1,131 @@
+{
+  "title": "Silent Night",
+  "subtitle": "Chamber Trio for Violin, Bb Clarinet, and Cello",
+  "composer": "Franz Xaver Gruber",
+  "arranger": "FastArrange",
+  "keySignature": "Bb major",
+  "timeSignature": "6/8",
+  "tempoBpm": 72,
+  "tempoMarking": "Andante pastorale",
+  "difficulty": "intermediate",
+  "parts": [
+    {
+      "id": "violin-1",
+      "instrumentId": "violin",
+      "name": "Violin",
+      "role": "melody",
+      "measures": [
+        {
+          "number": 1,
+          "rehearsalMark": "A",
+          "chordSymbols": ["Bb"],
+          "events": [
+            { "pitches": ["F4"], "duration": "dotted-eighth", "dynamic": "mp", "slur": "start" },
+            { "pitches": ["G4"], "duration": "sixteenth" },
+            { "pitches": ["F4"], "duration": "eighth" },
+            { "pitches": ["D4"], "duration": "dotted-quarter", "slur": "stop" }
+          ]
+        },
+        {
+          "number": 2,
+          "chordSymbols": ["Bb"],
+          "events": [
+            { "pitches": ["F4"], "duration": "dotted-eighth", "slur": "start" },
+            { "pitches": ["G4"], "duration": "sixteenth" },
+            { "pitches": ["F4"], "duration": "eighth" },
+            { "pitches": ["D4"], "duration": "dotted-quarter", "slur": "stop" }
+          ]
+        },
+        {
+          "number": 3,
+          "chordSymbols": ["F7"],
+          "events": [
+            { "pitches": ["C5"], "duration": "quarter", "slur": "start" },
+            { "pitches": ["C5"], "duration": "eighth" },
+            { "pitches": ["A4"], "duration": "dotted-quarter", "slur": "stop" }
+          ]
+        },
+        {
+          "number": 4,
+          "chordSymbols": ["Bb"],
+          "events": [
+            { "pitches": ["Bb4"], "duration": "quarter", "slur": "start" },
+            { "pitches": ["Bb4"], "duration": "eighth" },
+            { "pitches": ["F4"], "duration": "dotted-quarter", "slur": "stop" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clarinet-1",
+      "instrumentId": "clarinet-bb",
+      "name": "Bb Clarinet",
+      "role": "harmony",
+      "measures": [
+        {
+          "number": 1,
+          "events": [
+            { "pitches": ["D4"], "duration": "dotted-quarter", "dynamic": "p" },
+            { "pitches": ["Bb3"], "duration": "dotted-quarter" }
+          ]
+        },
+        {
+          "number": 2,
+          "events": [
+            { "pitches": ["D4"], "duration": "dotted-quarter" },
+            { "pitches": ["Bb3"], "duration": "dotted-quarter" }
+          ]
+        },
+        {
+          "number": 3,
+          "events": [
+            { "pitches": ["Eb4"], "duration": "dotted-quarter" },
+            { "pitches": ["C4"], "duration": "dotted-quarter" }
+          ]
+        },
+        {
+          "number": 4,
+          "events": [
+            { "pitches": ["D4"], "duration": "dotted-quarter" },
+            { "pitches": ["D4"], "duration": "dotted-quarter" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cello-1",
+      "instrumentId": "cello",
+      "name": "Cello",
+      "role": "bass",
+      "measures": [
+        {
+          "number": 1,
+          "events": [
+            { "pitches": ["Bb2"], "duration": "dotted-quarter", "dynamic": "p" },
+            { "pitches": ["F2"], "duration": "dotted-quarter" }
+          ]
+        },
+        {
+          "number": 2,
+          "events": [
+            { "pitches": ["Bb2"], "duration": "dotted-quarter" },
+            { "pitches": ["F2"], "duration": "dotted-quarter" }
+          ]
+        },
+        {
+          "number": 3,
+          "events": [
+            { "pitches": ["F2"], "duration": "dotted-quarter" },
+            { "pitches": ["C3"], "duration": "dotted-quarter" }
+          ]
+        },
+        {
+          "number": 4,
+          "events": [
+            { "pitches": ["Bb2"], "duration": "dotted-half" }
+          ]
+        }
+      ]
+    }
+  ]
+}

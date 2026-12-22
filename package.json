@@ -1,18 +1,16 @@
 {
   "name": "fastarrange",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "description": "FastArrange Antigravity Skill — Verovio WASM + PDFKit vector sheet music engraver",
   "scripts": {
-    "dev": "npx concurrently -n web,engine -c cyan,yellow \"npm --prefix apps/web run dev\" \"apps/music-engine/.venv/bin/uvicorn main:app --app-dir apps/music-engine --host 127.0.0.1 --port 8000 --reload\"",
-    "dev:web": "npm --prefix apps/web run dev",
-    "dev:engine": "apps/music-engine/.venv/bin/uvicorn main:app --app-dir apps/music-engine --host 127.0.0.1 --port 8000 --reload",
-    "build": "npm --prefix apps/web run build",
-    "typecheck": "npm --prefix apps/web run typecheck",
-    "test": "npm --prefix apps/web run test && PYTHONPATH=apps/music-engine apps/music-engine/.venv/bin/pytest apps/music-engine/tests -v",
-    "test:web": "npm --prefix apps/web run test",
-    "test:engine": "PYTHONPATH=apps/music-engine apps/music-engine/.venv/bin/pytest apps/music-engine/tests -v"
+    "setup": "bash scripts/setup.sh",
+    "test": ".venv/bin/pytest tests/ -v"
   },
-  "devDependencies": {
-    "concurrently": "^9.1.2"
+  "dependencies": {
+    "pdfkit": "^0.17.0",
+    "svg-to-pdfkit": "^0.1.8",
+    "verovio": "^5.7.0"
   }
 }

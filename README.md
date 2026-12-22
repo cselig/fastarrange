@@ -1,55 +1,31 @@
-# FastArrange — AI-Powered Sheet Music Arrangement Studio
+# FastArrange — Antigravity Skill for AI Music Arrangements
 
-FastArrange generates on-demand, playable musical arrangements of classical works, Christmas carols, folk tunes, and songs for any user-specified combination of instruments. It exports **print-ready vector PDFs** (Full Conductor Score + Individual Instrument Parts) and **MuseScore-compatible MusicXML (`.mxl` / `.musicxml`)**, plus standard MIDI and an in-browser Web Audio preview.
+**FastArrange** is a self-contained Antigravity skill that produces on-demand, playable sheet music arrangements of classical works, Christmas carols, folk tunes, hymns, and songs for any user-specified combination of instruments.
 
-## Architecture
+Because Antigravity itself acts as the musicological researcher and arranger, **no web server, hosting, or separate API key is required**. Bundled CLI scripts handle deterministic `music21` compilation, beat-sum & playable-range validation, automatic concert-to-written transposition, MuseScore-ready MusicXML (`.mxl` / `.musicxml`), MIDI, and Verovio vector PDF engraving.
 
-FastArrange is structured as a single-project **Vercel Services** polyglot monorepo:
+## Installation
 
-- **`apps/web` (Next.js + TypeScript + Vercel AI SDK)**
-  - Autonomous **Research Agent** (`ToolLoopAgent`) that searches the built-in public-domain corpus, CPDL (ChoralWiki), TheSession.org, OpenScore/Mutopia GitHub repos, and MusicBrainz — or accepts user-uploaded MIDI/MusicXML/ABC files.
-  - **Orchestration & Arranger Agent** (`Output.object()`) that plans voice roles and writes concert-pitch structured `ScoreIR`, with a self-healing repair loop driven by `music21` validation.
-  - **Verovio WASM** engraving + **PDFKit / `svg-to-pdfkit`** vector PDF & ZIP bundle export.
-  - **Studio UI** with 37 instruments, ensemble presets, part/transposition viewer, and Web Audio playback with per-part muting.
-- **`apps/music-engine` (Python 3.12 + FastAPI + `music21`)**
-  - Built-in curated public-domain repertoire + full `music21.corpus` search.
-  - Symbolic score analysis (key, meter, tempo, harmony, melody/bass extraction).
-  - Deterministic compilation, beat-sum & playable-range validation, automatic concert-to-written transposition (B♭, E♭, F, 8vb/8va), grand-staff formatting, `.mxl` packaging, and individual part extraction.
-  - Optional headless MuseScore CLI adapter (`MUSESCORE_CLI_PATH` or `Dockerfile.vercel`) for native `.mscz` export.
+1. Bootstrap dependencies (Python `music21` + Node `verovio`/`pdfkit`):
+   ```bash
+   bash ~/src/fastarrange/scripts/setup.sh
+   ```
+2. Symlink into Antigravity's global skills directory (automatically discovered in every workspace):
+   ```bash
+   mkdir -p ~/.gemini/config/skills
+   ln -sfn ~/src/fastarrange ~/.gemini/config/skills/fastarrange
+   ```
 
-## Local Quickstart
+## Usage
 
-### 1. Configure your AI API Key
+Just ask Antigravity in any conversation:
+- *"Arrange Silent Night for Violin, B♭ Clarinet, and Cello and export PDF + MuseScore files"*
+- *"Make a beginner Brass Quartet arrangement of Jingle Bells"*
+- *"Re-arrange `my-song.mid` for Flute, Classical Guitar, and Piano"*
 
-Create `apps/web/.env.local` with your **Google AI Studio Gemini key**:
+## Scripts & Tests
 
-```bash
-GOOGLE_GENERATIVE_AI_API_KEY=your_gemini_api_key_here
-```
-
-*(You can also use `GEMINI_API_KEY`, `AI_GATEWAY_API_KEY` for Vercel AI Gateway, `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY`.)*
-
-### 2. Run Both Services Locally
-
-```bash
-npm run dev
-```
-
-This launches:
-- **Studio Web App:** http://localhost:3000
-- **Python `music21` Engine:** http://127.0.0.1:8000
-
-### 3. Run Tests & Typechecks
-
-```bash
-npm run typecheck
-npm test
-```
-
-## Deploying to Vercel
-
-`vercel.json` is preconfigured for **Vercel Services** *(Beta on all plans)*, deploying both `apps/web` (Next.js) and private `apps/music-engine` (Python FastAPI) together with a private `MUSIC_ENGINE_INTERNAL_URL` binding.
-
-1. Run `vercel` (or connect this Git repository in the Vercel dashboard).
-2. Add `AI_GATEWAY_API_KEY` (or `GOOGLE_GENERATIVE_AI_API_KEY`) to your Vercel project environment variables.
-3. *(Optional native `.mscz` mode)*: Switch `music-engine` in `vercel.json` to `"runtime": "container"` with `"entrypoint": "Dockerfile.vercel"` to include headless MuseScore CLI inside the container service.
+- `scripts/research.py` — Search curated public-domain repertoire, `music21.corpus`, CPDL, TheSession, and MusicBrainz, and analyze symbolic scores into compact `MusicalBlueprint` JSON.
+- `scripts/compile.py` — Compile concert-pitch `ScoreIR` JSON via `music21` into validated, transposed `.musicxml`, `.mxl` (MuseScore 3 & 4), `.mid`, individual parts, and optional `.mscz`.
+- `scripts/engrave.mjs` — Engrave MusicXML into publication-grade vector PDFs (Full Score + all Individual Parts) via Verovio WASM + PDFKit, with optional PNG preview.
+- Run tests: `npm test` (runs `.venv/bin/pytest tests/ -v`).

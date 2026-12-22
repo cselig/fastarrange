@@ -1,28 +1,8 @@
-# Dependencies
 node_modules/
-apps/web/node_modules/
-apps/music-engine/.venv/
-apps/music-engine/__pycache__/
+.venv/
 **/__pycache__/
 *.py[cod]
 .pytest_cache/
-
-# Next.js
-apps/web/.next/
-apps/web/out/
-apps/web/next-env.d.ts
-
-# Environment & Secrets
-.env
-.env.local
-.env.*.local
-apps/web/.env
-apps/web/.env.local
-apps/music-engine/.env
-
-# Vercel
-.vercel
-
-# OS & Logs
+output/
 .DS_Store
 *.log

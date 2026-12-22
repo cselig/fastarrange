@@ -1,0 +1,89 @@
+---
+name: fastarrange
+description: >-
+  Creates on-demand, playable sheet music arrangements of classical works, Christmas carols,
+  folk tunes, hymns, or popular songs for any user-specified combination of instruments,
+  producing print-ready vector PDFs (full score + individual transposed parts), MuseScore-compatible
+  MusicXML (.mxl / .musicxml), and MIDI. Use whenever the user asks to arrange or transcribe a song
+  for specific instruments, re-arrange an uploaded MIDI/MusicXML/ABC file, or generate printable
+  sheet music PDFs or MuseScore files.
+---
+
+# FastArrange — AI-Powered Music Arrangement Skill
+
+Produce playable, publication-grade sheet music arrangements for any custom ensemble by combining your own musical research & orchestration reasoning with deterministic `music21` compilation/transposition and Verovio vector PDF engraving.
+
+All helper scripts live inside this skill's directory (`SKILL_DIR`, the folder containing this `SKILL.md`).
+
+## Step 1: Ensure Toolchain Is Ready (Idempotent)
+
+Check whether `.venv/bin/python` and `node_modules/verovio` exist inside `SKILL_DIR`. If not, run:
+
+```bash
+bash <SKILL_DIR>/scripts/setup.sh
+```
+
+## Step 2: Research the Song & Extract a Musical Blueprint
+
+### Option A — User provided a song title
+1. Search the built-in public-domain repertoire (`music21.corpus` + curated Christmas carols & classical themes) and open online archives (CPDL ChoralWiki, TheSession.org, MusicBrainz):
+   ```bash
+   <SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/research.py search "<song title>"
+   ```
+2. If a public-domain symbolic score is found (`corpusHits` or `symbolicUrl`), extract its exact melody, bass, key, meter, tempo, and chord progression into a compact Musical Blueprint:
+   ```bash
+   <SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/research.py analyze --corpus "<corpus_id>"
+   # or --url "<public_domain_symbolic_url>"
+   ```
+3. **Copyrighted modern popular songs**: Never scrape copyrighted sheet music files. Use `search_web` or MusicBrainz metadata only for public musicological facts (key, tempo, meter, form, harmonic style), inform the user transparently that it is a stylistic arrangement (or invite them to supply a MIDI/MusicXML/ABC file for exact re-arrangement).
+
+### Option B — User supplied a local MIDI, MusicXML, MXL, or ABC file
+Analyze it directly:
+```bash
+<SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/research.py analyze --file "<path_to_file>"
+```
+
+## Step 3: Plan Orchestration & Author Concert-Pitch `ScoreIR` JSON
+
+Before writing notes, consult:
+- [Instrument Ranges, Transpositions & Idioms](./references/instruments.md) — exact `instrumentId` values, difficulty-scaled concert ranges, and grand-staff rules.
+- [ScoreIR JSON Schema & Beat-Math Rules](./references/score-ir-schema.md) — exact JSON format and measure duration rules.
+- [Silent Night Trio Example](./examples/silent-night-trio.score.json) — golden reference structure.
+
+Key rules when writing `<output_dir>/score.json`:
+1. **Always write ALL pitches in CONCERT PITCH** (e.g., `"Bb3"`, `"F#4"`, `"C5"`). `compile.py` automatically applies exact written transpositions (B♭ Clarinet/Trumpet +M2, F Horn +P5, E♭ Alto Sax +M6, Guitar/Contrabass +P8, etc.) and transposed key signatures.
+2. **Choose an ensemble-friendly concert key** so transposing instruments don't end up in extreme keys (e.g., B♭, F, C, G, or D major).
+3. **Preserve authentic melodies** from the Musical Blueprint (transposed cleanly to the chosen concert key) while crafting idiomatic counter-melodies, inner harmonies, and bass lines tailored to each instrument's range and the requested difficulty (`beginner`, `intermediate`, `advanced`).
+4. **Grand-staff instruments** (`piano`, `organ`, `harp`, `harpsichord`, `marimba`): populate **both** `events` (RH treble) and `bassEvents` (LH bass) on every measure.
+5. **Exact beat math**: Every measure's events must sum exactly to the time signature (`4/4` = 4.0, `3/4` = 3.0, `6/8` = 3.0, `2/4` = 2.0 quarter-notes).
+
+## Step 4: Compile, Validate & Self-Heal in `music21`
+
+1. First run in `--strict` mode to catch any beat-sum or out-of-range issues:
+   ```bash
+   <SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/compile.py <output_dir>/score.json --out <output_dir> --strict
+   ```
+2. If any `severity: "error"` issues are reported, fix those exact measures in `<output_dir>/score.json` and re-run without `--strict` (which keeps automatic safety-net guards enabled):
+   ```bash
+   <SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/compile.py <output_dir>/score.json --out <output_dir>
+   ```
+   *(Pass `--mscz` too if the user wants a native `.mscz` file and MuseScore CLI is installed locally; otherwise `.mxl` and `.musicxml` open natively in MuseScore 3 & 4.)*
+
+## Step 5: Engrave Vector PDFs & Visually Verify
+
+Engrave the full score and every individual instrument part into print-ready vector PDFs, plus a PNG preview of the full score:
+
+```bash
+node <SKILL_DIR>/scripts/engrave.mjs --dir <output_dir> --png
+```
+
+Inspect the generated `*-full-score.pdf.png` using `read_file` to verify that staves, clefs, key signatures, transpositions, noteheads, beams, and dynamics look crisp and uncluttered.
+
+## Step 6: Deliver Outputs
+
+Present clickable `file://` links to the user for:
+- **Full Conductor Score PDF** (`*-full-score.pdf`)
+- **Individual Transposed Part PDFs** (`parts/*.pdf`)
+- **MuseScore / MusicXML files** (`*-full-score.mxl`, `parts/*.mxl`, and `.musicxml`)
+- **Standard MIDI** (`*.mid`)
+- Plus a concise summary of the researched source, chosen key/tempo, and any transpositions applied.
