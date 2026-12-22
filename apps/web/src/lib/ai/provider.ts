@@ -12,22 +12,22 @@ export interface ModelOption {
 
 export const MODEL_OPTIONS: ModelOption[] = [
   {
-    id: 'google/gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash',
+    id: 'google/gemini-3.5-flash',
+    label: 'Gemini 3.5 Flash',
     provider: 'google',
-    description: 'Fast, responsive arrangements (AI Studio & Gateway)',
+    description: 'Fast, high-quality arrangements (AI Studio & Gateway)',
   },
   {
-    id: 'google/gemini-2.5-pro',
-    label: 'Gemini 2.5 Pro',
+    id: 'google/gemini-3.5-flash-lite',
+    label: 'Gemini 3.5 Flash Lite',
     provider: 'google',
-    description: 'Deep harmonic planning & rich counterpoint (AI Studio & Gateway)',
+    description: 'Ultra-fast lightweight arrangements (AI Studio & Gateway)',
   },
   {
-    id: 'google/gemini-3-flash',
-    label: 'Gemini 3 Flash',
+    id: 'google/gemini-3.1-pro-preview',
+    label: 'Gemini 3.1 Pro Preview',
     provider: 'google',
-    description: 'Next-gen fast Gemini model',
+    description: 'Deep harmonic planning & counterpoint (Paid AI Studio / Gateway)',
   },
   {
     id: 'anthropic/claude-sonnet-4.6',
@@ -77,15 +77,15 @@ export function getProviderStatus(): ProviderStatus {
   let defaultModel = process.env.AI_MODEL || '';
   if (!defaultModel) {
     if (googleConfigured) {
-      defaultModel = 'google/gemini-2.5-flash';
+      defaultModel = 'google/gemini-3.5-flash';
     } else if (gatewayConfigured) {
-      defaultModel = 'google/gemini-2.5-flash';
+      defaultModel = 'google/gemini-3.5-flash';
     } else if (anthropicConfigured) {
       defaultModel = 'anthropic/claude-sonnet-4.6';
     } else if (openaiConfigured) {
       defaultModel = 'openai/gpt-5.4';
     } else {
-      defaultModel = 'google/gemini-2.5-flash';
+      defaultModel = 'google/gemini-3.5-flash';
     }
   }
 

@@ -424,7 +424,7 @@ export default function StudioPage() {
                     </option>
                   ))}
                   {(!status || status.provider.availableModels.length === 0) && (
-                    <option value="google/gemini-2.5-flash">Gemini 2.5 Flash (google/gemini-2.5-flash)</option>
+                    <option value="google/gemini-3.5-flash">Gemini 3.5 Flash (google/gemini-3.5-flash)</option>
                   )}
                 </select>
               </div>
