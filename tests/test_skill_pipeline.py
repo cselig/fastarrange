@@ -81,3 +81,171 @@ def test_compile_and_engrave_pdf_end_to_end() -> None:
             assert pdf_path.exists()
             assert pdf_path.read_bytes()[:5] == b"%PDF-"
             assert item["bytes"] > 2000
+
+
+def test_readability_normalization_patterns() -> None:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from lib.compiler import compile_score
+    from lib.models import CompileRequest, MeasureIR, NoteEventIR, PartIR, ScoreIR
+
+    score = ScoreIR(
+        title="Readability Test",
+        keySignature="D major",
+        timeSignature="3/4",
+        tempoBpm=100,
+        difficulty="advanced",
+        parts=[
+            PartIR(
+                id="cello-1",
+                instrumentId="cello",
+                name="Cello I",
+                role="melody",
+                measures=[
+                    # m.1: Pattern B — alternating 16th + 16th rest -> plain 8th notes (no invented staccato)
+                    MeasureIR(
+                        number=1,
+                        events=[
+                            NoteEventIR(pitches=["D3"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="sixteenth"),
+                            NoteEventIR(pitches=["E3"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="sixteenth"),
+                            NoteEventIR(pitches=["F#3"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="sixteenth"),
+                            NoteEventIR(pitches=["G3"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="sixteenth"),
+                            NoteEventIR(pitches=["A3"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="sixteenth"),
+                            NoteEventIR(pitches=["B3"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="sixteenth"),
+                        ],
+                    ),
+                    # m.2: Pattern B + beat-aligned rests — 16th + half rest + dotted-eighth rest -> 8th + 8th rest + half rest
+                    MeasureIR(
+                        number=2,
+                        events=[
+                            NoteEventIR(pitches=["A2"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="half"),
+                            NoteEventIR(pitches=[], duration="dotted-eighth"),
+                        ],
+                    ),
+                    # m.3: Pattern A + Pattern C — (16th + 8th rest + 16th) + (dotted-8th + quarter rest + 16th rest)
+                    # -> (dotted-8th + 16th) + (quarter + quarter rest)
+                    MeasureIR(
+                        number=3,
+                        events=[
+                            NoteEventIR(pitches=["A3"], duration="sixteenth"),
+                            NoteEventIR(pitches=[], duration="eighth"),
+                            NoteEventIR(pitches=["F#4"], duration="sixteenth"),
+                            NoteEventIR(pitches=["D4"], duration="dotted-eighth"),
+                            NoteEventIR(pitches=[], duration="quarter"),
+                            NoteEventIR(pitches=[], duration="sixteenth"),
+                        ],
+                    ),
+                    # m.4: Genuine 16th-note run + genuine dotted-8th + 16th must be untouched
+                    MeasureIR(
+                        number=4,
+                        events=[
+                            NoteEventIR(pitches=["D3"], duration="sixteenth"),
+                            NoteEventIR(pitches=["E3"], duration="sixteenth"),
+                            NoteEventIR(pitches=["F#3"], duration="sixteenth"),
+                            NoteEventIR(pitches=["G3"], duration="sixteenth"),
+                            NoteEventIR(pitches=["A3"], duration="dotted-eighth"),
+                            NoteEventIR(pitches=["B3"], duration="sixteenth"),
+                            NoteEventIR(pitches=["A3"], duration="quarter"),
+                        ],
+                    ),
+                ],
+            )
+        ],
+    )
+
+    res = compile_score(CompileRequest(score=score, autoFixRanges=True, autoFixRhythm=True))
+    assert res.valid is True
+    parsed = converter.parse(res.fullScoreConcertXml)
+    measures = list(parsed.parts[0].getElementsByClass("Measure"))
+
+    # m.1: 6 plain 8th notes, zero rests, zero invented staccatos
+    m1_els = list(measures[0].notesAndRests)
+    assert [(isinstance(el, note.Note), el.quarterLength) for el in m1_els] == [(True, 0.5)] * 6
+    assert all(len(el.articulations) == 0 for el in m1_els)
+
+    # m.2: 8th note + 8th rest + half rest
+    m2_els = list(measures[1].notesAndRests)
+    assert [(isinstance(el, note.Note), el.quarterLength) for el in m2_els] == [
+        (True, 0.5),
+        (False, 0.5),
+        (False, 2.0),
+    ]
+
+    # m.3: dotted-8th + 16th + quarter + quarter rest
+    m3_els = list(measures[2].notesAndRests)
+    assert [(isinstance(el, note.Note), el.quarterLength) for el in m3_els] == [
+        (True, 0.75),
+        (True, 0.25),
+        (True, 1.0),
+        (False, 1.0),
+    ]
+
+    # m.4: untouched genuine 16ths + dotted-8th + 16th + quarter
+    m4_els = list(measures[3].notesAndRests)
+    assert [(isinstance(el, note.Note), el.quarterLength) for el in m4_els] == [
+        (True, 0.25),
+        (True, 0.25),
+        (True, 0.25),
+        (True, 0.25),
+        (True, 0.75),
+        (True, 0.25),
+        (True, 1.0),
+    ]
+
+
+def test_cross_barline_slurs() -> None:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from music21 import spanner
+    from lib.compiler import compile_score
+    from lib.models import CompileRequest, MeasureIR, NoteEventIR, PartIR, ScoreIR
+
+    score = ScoreIR(
+        title="Cross-Barline Slur Test",
+        keySignature="D major",
+        timeSignature="3/4",
+        tempoBpm=100,
+        difficulty="advanced",
+        parts=[
+            PartIR(
+                id="cello-1",
+                instrumentId="cello",
+                name="Cello I",
+                role="melody",
+                measures=[
+                    MeasureIR(
+                        number=1,
+                        events=[
+                            NoteEventIR(pitches=["C#4"], duration="half", slur="start"),
+                            NoteEventIR(pitches=["A3"], duration="eighth"),
+                            NoteEventIR(pitches=["B3"], duration="eighth"),
+                        ],
+                    ),
+                    MeasureIR(
+                        number=2,
+                        events=[
+                            NoteEventIR(pitches=["C#4"], duration="half"),
+                            NoteEventIR(pitches=["A3"], duration="eighth"),
+                            NoteEventIR(pitches=["C#4"], duration="eighth", slur="stop"),
+                        ],
+                    ),
+                ],
+            )
+        ],
+    )
+
+    res = compile_score(CompileRequest(score=score, autoFixRanges=True, autoFixRhythm=True))
+    assert res.valid is True
+    assert '<slur' in res.fullScoreConcertXml
+    assert 'type="start"' in res.fullScoreConcertXml
+    assert 'type="stop"' in res.fullScoreConcertXml
+    parsed = converter.parse(res.fullScoreConcertXml)
+    slurs = list(parsed.recurse().getElementsByClass(spanner.Slur))
+    assert len(slurs) == 1
+    assert slurs[0].getFirst().pitch.nameWithOctave == "C#4"
+    assert slurs[0].getLast().pitch.nameWithOctave == "C#4"

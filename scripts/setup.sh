@@ -17,4 +17,12 @@ if [ ! -d "node_modules/verovio" ]; then
   npm install --no-audit --no-fund
 fi
 
+if [ "$(uname -s)" = "Darwin" ] && command -v clang >/dev/null 2>&1; then
+  if [ ! -x "scripts/.midi2wav" ] || [ "scripts/midi2wav.m" -nt "scripts/.midi2wav" ]; then
+    echo "[fastarrange] Building macOS CoreAudio MIDI renderer..."
+    clang -fobjc-arc -O2 -framework Foundation -framework AVFoundation -framework AudioToolbox \
+      scripts/midi2wav.m -o scripts/.midi2wav
+  fi
+fi
+
 echo "[fastarrange] Setup complete."

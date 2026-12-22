@@ -131,6 +131,195 @@ def _decompose_rest_ql(ql: Fraction) -> list[Fraction]:
     return out
 
 
+def _decompose_rest_aligned(start_ql: Fraction, dur_ql: Fraction) -> list[DurationName]:
+    """Decompose a rest of length `dur_ql` starting at `start_ql` into clean beat-aligned rests."""
+    if dur_ql <= 0:
+        return []
+    full_map: dict[Fraction, DurationName] = {
+        Fraction(6, 1): "dotted-whole",
+        Fraction(4, 1): "whole",
+        Fraction(3, 1): "dotted-half",
+        Fraction(2, 1): "half",
+    }
+    if start_ql == 0 and dur_ql in full_map:
+        return [full_map[dur_ql]]
+
+    out: list[DurationName] = []
+    pos = start_ql
+    rem = dur_ql
+    beat_units: list[tuple[Fraction, DurationName]] = [
+        (Fraction(4, 1), "whole"),
+        (Fraction(3, 1), "dotted-half"),
+        (Fraction(2, 1), "half"),
+        (Fraction(1, 1), "quarter"),
+        (Fraction(1, 2), "eighth"),
+        (Fraction(1, 3), "triplet-eighth"),
+        (Fraction(1, 4), "sixteenth"),
+    ]
+    sub_units: list[tuple[Fraction, DurationName]] = [
+        (Fraction(3, 4), "dotted-eighth"),
+        (Fraction(2, 3), "triplet-quarter"),
+        (Fraction(1, 2), "eighth"),
+        (Fraction(1, 3), "triplet-eighth"),
+        (Fraction(1, 4), "sixteenth"),
+    ]
+    guard = 0
+    while rem > 0 and guard < 24:
+        guard += 1
+        in_beat = pos - Fraction(int(pos), 1)
+        if in_beat > 0:
+            to_beat = min(rem, Fraction(1, 1) - in_beat)
+            matched = False
+            for frac, name in sub_units:
+                if frac <= to_beat and (to_beat - frac == 0 or (to_beat - frac).denominator in (1, 2, 3, 4)):
+                    out.append(name)
+                    pos += frac
+                    rem -= frac
+                    matched = True
+                    break
+            if not matched:
+                for frac, name in reversed(sub_units):
+                    if frac <= rem:
+                        out.append(name)
+                        pos += frac
+                        rem -= frac
+                        matched = True
+                        break
+            if not matched:
+                break
+        else:
+            matched = False
+            for frac, name in beat_units:
+                if frac <= rem and (rem - frac == 0 or (rem - frac).denominator in (1, 2, 3, 4)):
+                    out.append(name)
+                    pos += frac
+                    rem -= frac
+                    matched = True
+                    break
+            if not matched:
+                break
+    return out
+
+
+def _normalize_readable_rhythms(
+    events: list[NoteEventIR],
+    auto_fix_rhythm: bool,
+    part_id: str,
+    measure_number: int,
+    issues: list[ValidationIssue],
+) -> list[NoteEventIR]:
+    """
+    Simplify hard-to-read MIDI-truncated rhythms while preserving genuine 16th runs and source articulations:
+      - Pattern A: 16th (on beat) + 8th rest + 16th -> dotted-eighth + sixteenth (beamed)
+      - Pattern B: 16th (on 8th boundary) + rest(>=1/4) -> eighth + beat-aligned rests
+      - Pattern C: dotted-eighth (on beat) + rest(>=1/4) ending on 8th/beat -> quarter + beat-aligned rests
+    Never invents staccato marks; articulations remain faithful to the input/source score.
+    """
+    if not events:
+        return events
+
+    # Precompute exact Fraction start offsets and durations
+    spans: list[tuple[NoteEventIR, Fraction, Fraction]] = []
+    cursor = Fraction(0, 1)
+    for ev in events:
+        d = DURATION_TO_QL.get(ev.duration, Fraction(1, 1))
+        spans.append((ev, cursor, d))
+        cursor += d
+
+    out: list[NoteEventIR] = []
+    i = 0
+    n = len(spans)
+    changed = False
+
+    while i < n:
+        ev, st, dur = spans[i]
+        if not ev.pitches or ev.tie is not None:
+            out.append(ev)
+            i += 1
+            continue
+
+        # Collect immediately following contiguous rests
+        j = i + 1
+        rest_ql = Fraction(0, 1)
+        while j < n and not spans[j][0].pitches:
+            rest_ql += spans[j][2]
+            j += 1
+
+        next_ev, next_st, next_dur = spans[j] if j < n else (None, st + dur + rest_ql, Fraction(0, 1))
+
+        # Pattern A: 16th (on beat) + 8th rest + 16th note -> dotted-eighth + sixteenth
+        if (
+            dur == Fraction(1, 4)
+            and st.denominator == 1
+            and rest_ql == Fraction(1, 2)
+            and next_ev is not None
+            and bool(next_ev.pitches)
+            and next_dur == Fraction(1, 4)
+        ):
+            changed = True
+            if auto_fix_rhythm:
+                out.append(ev.model_copy(update={"duration": "dotted-eighth"}))
+                i = j  # drop intervening 8th rest; next iteration emits the 16th note
+                continue
+
+        # Pattern B: detached 16th (on 8th boundary) + rest >= 1/4 -> eighth + beat-aligned rests
+        if (
+            dur == Fraction(1, 4)
+            and (st * 2).denominator == 1
+            and rest_ql >= Fraction(1, 4)
+        ):
+            changed = True
+            if auto_fix_rhythm:
+                out.append(ev.model_copy(update={"duration": "eighth"}))
+                rem_rest = rest_ql - Fraction(1, 4)
+                for rname in _decompose_rest_aligned(st + Fraction(1, 2), rem_rest):
+                    out.append(NoteEventIR(pitches=[], duration=rname))
+                i = j
+                continue
+
+        # Pattern C: dotted-eighth (on beat) + rest >= 1/4 ending on 8th/beat -> quarter + beat-aligned rests
+        if (
+            dur == Fraction(3, 4)
+            and st.denominator == 1
+            and rest_ql >= Fraction(1, 4)
+            and ((st + dur + rest_ql) * 2).denominator == 1
+        ):
+            changed = True
+            if auto_fix_rhythm:
+                out.append(ev.model_copy(update={"duration": "quarter"}))
+                rem_rest = rest_ql - Fraction(1, 4)
+                for rname in _decompose_rest_aligned(st + Fraction(1, 1), rem_rest):
+                    out.append(NoteEventIR(pitches=[], duration=rname))
+                i = j
+                continue
+
+        out.append(ev)
+        i += 1
+
+    if changed:
+        if auto_fix_rhythm:
+            issues.append(
+                ValidationIssue(
+                    severity="autofix",
+                    code="READABILITY_SIMPLIFIED",
+                    partId=part_id,
+                    measureNumber=measure_number,
+                    message=f"Simplified detached 16th/dotted-8th rest pattern(s) for readability in m.{measure_number}.",
+                )
+            )
+            return out
+        issues.append(
+            ValidationIssue(
+                severity="warning",
+                code="READABILITY_COMPLEX_REST",
+                partId=part_id,
+                measureNumber=measure_number,
+                message=f"Measure {measure_number} contains detached 16th/dotted-8th + rest pattern(s) that could be simplified for readability.",
+            )
+        )
+    return events
+
+
 def _apply_articulation(el: note.GeneralNote, art_name: str | None) -> None:
     if not art_name:
         return
@@ -157,6 +346,8 @@ def _build_measure_stream(
     auto_fix_rhythm: bool,
     issues: list[ValidationIssue],
     include_markings: bool = True,
+    slur_state: list[note.GeneralNote | None] | None = None,
+    part_spanners: list[spanner.Slur] | None = None,
 ) -> stream.Measure:
     m = stream.Measure(number=measure_ir.number)
     low_midi, high_midi = get_range_for_difficulty(spec, difficulty)
@@ -173,7 +364,16 @@ def _build_measure_stream(
                 pass
 
     running_ql = Fraction(0, 1)
-    slur_start_el: note.GeneralNote | None = None
+    if slur_state is None:
+        slur_state = [None]
+
+    events = _normalize_readable_rhythms(
+        events=events,
+        auto_fix_rhythm=auto_fix_rhythm,
+        part_id=part_id,
+        measure_number=measure_ir.number,
+        issues=issues,
+    )
 
     for ev in events:
         ev_ql = DURATION_TO_QL.get(ev.duration, Fraction(1, 1))
@@ -289,10 +489,14 @@ def _build_measure_stream(
         m.insert(float(running_ql), el)
 
         if ev.slur == "start":
-            slur_start_el = el
-        elif ev.slur == "stop" and slur_start_el is not None:
-            m.insert(0.0, spanner.Slur([slur_start_el, el]))
-            slur_start_el = None
+            slur_state[0] = el
+        elif ev.slur == "stop" and slur_state[0] is not None:
+            slur_sp = spanner.Slur([slur_state[0], el])
+            if part_spanners is not None:
+                part_spanners.append(slur_sp)
+            else:
+                m.insert(0.0, slur_sp)
+            slur_state[0] = None
 
         running_ql += ev_ql
 
@@ -361,9 +565,15 @@ def _export_score_to_xml_and_mxl(sc: stream.Score) -> tuple[str, str]:
 
 
 def _export_score_to_midi_b64(sc: stream.Score) -> str:
+    # Strip ChordSymbol annotations on a copy so music21 does not synthesize
+    # printed chord labels as audible block chords on the top instrument track.
+    midi_score = copy.deepcopy(sc)
+    for cs in list(midi_score.recurse().getElementsByClass(harmony.ChordSymbol)):
+        if cs.activeSite is not None:
+            cs.activeSite.remove(cs)
     with tempfile.TemporaryDirectory(dir="/tmp") as tmpdir:
         midi_path = Path(tmpdir) / "score.mid"
-        sc.write("midi", fp=str(midi_path))
+        midi_score.write("midi", fp=str(midi_path))
         return base64.b64encode(midi_path.read_bytes()).decode("ascii")
 
 
@@ -470,17 +680,26 @@ def _assemble_part_streams(
         inst_lh.partName = part_ir.name
         inst_lh.midiProgram = spec.midi_program
 
+        rh_slur_state: list[note.GeneralNote | None] = [None]
+        lh_slur_state: list[note.GeneralNote | None] = [None]
+        rh_spanners: list[spanner.Slur] = []
+        lh_spanners: list[spanner.Slur] = []
+
         for idx, m_ir in enumerate(part_ir.measures):
             m_rh = _build_measure_stream(
                 m_ir, m_ir.events, spec, part_ir.id, score_ir.difficulty,
                 target_ql, auto_fix_ranges, auto_fix_rhythm, issues,
                 include_markings=is_top_part,
+                slur_state=rh_slur_state,
+                part_spanners=rh_spanners,
             )
             bass_evs = m_ir.bassEvents if m_ir.bassEvents is not None else []
             m_lh = _build_measure_stream(
                 m_ir, bass_evs, spec, part_ir.id, score_ir.difficulty,
                 target_ql, auto_fix_ranges, auto_fix_rhythm, issues,
                 include_markings=False,
+                slur_state=lh_slur_state,
+                part_spanners=lh_spanners,
             )
             if idx == 0:
                 m_rh.insert(0.0, inst_rh)
@@ -502,6 +721,11 @@ def _assemble_part_streams(
             rh.append(m_rh)
             lh.append(m_lh)
 
+        for sp in rh_spanners:
+            rh.insert(0.0, sp)
+        for sp in lh_spanners:
+            lh.insert(0.0, sp)
+
         return [(rh, True), (lh, True)]
 
     p = stream.Part(id=part_ir.id)
@@ -511,11 +735,16 @@ def _assemble_part_streams(
     inst.partName = part_ir.name
     inst.midiProgram = spec.midi_program
 
+    p_slur_state: list[note.GeneralNote | None] = [None]
+    p_spanners: list[spanner.Slur] = []
+
     for idx, m_ir in enumerate(part_ir.measures):
         m = _build_measure_stream(
             m_ir, m_ir.events, spec, part_ir.id, score_ir.difficulty,
             target_ql, auto_fix_ranges, auto_fix_rhythm, issues,
             include_markings=is_top_part,
+            slur_state=p_slur_state,
+            part_spanners=p_spanners,
         )
         if idx == 0:
             m.insert(0.0, inst)
@@ -531,6 +760,9 @@ def _assemble_part_streams(
                     ),
                 )
         p.append(m)
+
+    for sp in p_spanners:
+        p.insert(0.0, sp)
 
     return [(p, False)]
 

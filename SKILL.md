@@ -1,10 +1,10 @@
 ---
-name: fastarrange
+name: arrange
 description: >-
   Creates on-demand, playable sheet music arrangements of classical works, Christmas carols,
   folk tunes, hymns, or popular songs for any user-specified combination of instruments,
   producing print-ready vector PDFs (full score + individual transposed parts), MuseScore-compatible
-  MusicXML (.mxl / .musicxml), and MIDI. Use whenever the user asks to arrange or transcribe a song
+  MusicXML (.mxl / .musicxml), MIDI, and MP3 audio previews. Use whenever the user asks to arrange or transcribe a song
   for specific instruments, re-arrange an uploaded MIDI/MusicXML/ABC file, or generate printable
   sheet music PDFs or MuseScore files.
 ---
@@ -30,7 +30,7 @@ bash <SKILL_DIR>/scripts/setup.sh
    ```bash
    <SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/research.py search "<song title>"
    ```
-2. If a public-domain symbolic score is found (`corpusHits` or `symbolicUrl`), extract its exact melody, bass, key, meter, tempo, and chord progression into a compact Musical Blueprint:
+2. If a public-domain symbolic score is found (`corpusHits` or `symbolicUrl`), extract its exact melody, bass, key, meter, tempo, and chord progression into a compact Musical Blueprint. **Prefer notation-native symbolic sources** (MusicXML, `.mxl`, ABC, Kern) over sequenced MIDI whenever available, since sequenced MIDI often truncates note-off durations and omits explicit articulations:
    ```bash
    <SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/research.py analyze --corpus "<corpus_id>"
    # or --url "<public_domain_symbolic_url>"
@@ -56,6 +56,11 @@ Key rules when writing `<output_dir>/score.json`:
 3. **Preserve authentic melodies** from the Musical Blueprint (transposed cleanly to the chosen concert key) while crafting idiomatic counter-melodies, inner harmonies, and bass lines tailored to each instrument's range and the requested difficulty (`beginner`, `intermediate`, `advanced`).
 4. **Grand-staff instruments** (`piano`, `organ`, `harp`, `harpsichord`, `marimba`): populate **both** `events` (RH treble) and `bassEvents` (LH bass) on every measure.
 5. **Exact beat math**: Every measure's events must sum exactly to the time signature (`4/4` = 4.0, `3/4` = 3.0, `6/8` = 3.0, `2/4` = 2.0 quarter-notes).
+6. **Rhythmic readability & source-faithful articulations**: Favor clean, sight-readable notation over literal MIDI gate lengths:
+   - Never write detached short notes as `sixteenth` + `sixteenth` rest or `sixteenth` + complex dotted rest chains (e.g., `16th + half rest + dotted-eighth rest`). Write plain **`eighth`** notes followed by clean, beat-aligned rests.
+   - Write beat-spanning `16th + 8th rest + 16th` figures as beamed **`dotted-eighth` + `sixteenth`** pairs.
+   - Write `dotted-eighth + 16th rest` on a beat as a clean **`quarter`** note.
+   - **Reference the source score before adding articulations or slurs**: Never infer `accent`, `marcato`, or `staccato` from raw MIDI velocity (sequencers boost solo melody velocities), and include authentic phrasing slurs (`"slur": "start"` / `"stop"`, including cross-barline slurs) matched to the source score.
 
 ## Step 4: Compile, Validate & Self-Heal in `music21`
 
@@ -79,11 +84,21 @@ node <SKILL_DIR>/scripts/engrave.mjs --dir <output_dir> --png
 
 Inspect the generated `*-full-score.pdf.png` using `read_file` to verify that staves, clefs, key signatures, transpositions, noteheads, beams, and dynamics look crisp and uncluttered.
 
-## Step 6: Deliver Outputs
+## Step 6: Render MP3 Audio Preview
+
+Synthesize the compiled MIDI file into a peak-normalized stereo MP3 audio preview (uses macOS CoreAudio General MIDI DLS synth with chamber reverb on macOS, or FluidSynth on Linux):
+
+```bash
+<SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/render_audio.py <output_dir>/<slug>.mid
+```
+
+This writes `<output_dir>/<slug>.mp3` (192 kbps stereo) and prints duration, peak level, and file size as JSON.
+
+## Step 7: Deliver Outputs
 
 Present clickable `file://` links to the user for:
 - **Full Conductor Score PDF** (`*-full-score.pdf`)
 - **Individual Transposed Part PDFs** (`parts/*.pdf`)
 - **MuseScore / MusicXML files** (`*-full-score.mxl`, `parts/*.mxl`, and `.musicxml`)
-- **Standard MIDI** (`*.mid`)
+- **Audio Preview MP3** (`*.mp3`) and **Standard MIDI** (`*.mid`)
 - Plus a concise summary of the researched source, chosen key/tempo, and any transpositions applied.

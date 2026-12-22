@@ -13,7 +13,7 @@ Because Antigravity itself acts as the musicological researcher and arranger, **
 2. Symlink into Antigravity's global skills directory (automatically discovered in every workspace):
    ```bash
    mkdir -p ~/.gemini/config/skills
-   ln -sfn ~/src/fastarrange ~/.gemini/config/skills/fastarrange
+   ln -sfn ~/src/fastarrange ~/.gemini/config/skills/arrange
    ```
 
 ## Usage
