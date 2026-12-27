@@ -249,3 +249,51 @@ def test_cross_barline_slurs() -> None:
     assert len(slurs) == 1
     assert slurs[0].getFirst().pitch.nameWithOctave == "C#4"
     assert slurs[0].getLast().pitch.nameWithOctave == "C#4"
+
+
+def test_measure_level_clef_changes() -> None:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from music21 import clef
+    from lib.compiler import compile_score
+    from lib.models import CompileRequest, MeasureIR, NoteEventIR, PartIR, ScoreIR
+
+    score = ScoreIR(
+        title="Clef Change Test",
+        keySignature="G major",
+        timeSignature="6/8",
+        tempoBpm=72,
+        difficulty="intermediate",
+        parts=[
+            PartIR(
+                id="cello-1",
+                instrumentId="cello",
+                name="Cello I",
+                role="melody",
+                measures=[
+                    MeasureIR(
+                        number=1,
+                        events=[NoteEventIR(pitches=["G2"], duration="dotted-half")],
+                    ),
+                    MeasureIR(
+                        number=2,
+                        clef="tenor",
+                        events=[NoteEventIR(pitches=["A4"], duration="dotted-half")],
+                    ),
+                    MeasureIR(
+                        number=3,
+                        clef="bass",
+                        events=[NoteEventIR(pitches=["G2"], duration="dotted-half")],
+                    ),
+                ],
+            )
+        ],
+    )
+
+    res = compile_score(CompileRequest(score=score, autoFixRanges=False, autoFixRhythm=False))
+    assert res.valid is True
+    parsed = converter.parse(res.fullScoreConcertXml)
+    measures = list(parsed.parts[0].getElementsByClass("Measure"))
+    assert isinstance(measures[0].getElementsByClass(clef.Clef)[0], clef.BassClef)
+    assert isinstance(measures[1].getElementsByClass(clef.Clef)[0], clef.TenorClef)
+    assert isinstance(measures[2].getElementsByClass(clef.Clef)[0], clef.BassClef)
+

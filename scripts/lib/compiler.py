@@ -748,7 +748,7 @@ def _assemble_part_streams(
         )
         if idx == 0:
             m.insert(0.0, inst)
-            m.insert(0.0, _create_clef(spec.clef))
+            m.insert(0.0, _create_clef(m_ir.clef or spec.clef))
             m.insert(0.0, key.Key(concert_key.tonic.name, concert_key.mode))
             m.insert(0.0, meter.TimeSignature(score_ir.timeSignature))
             if is_top_part:
@@ -759,6 +759,8 @@ def _assemble_part_streams(
                         number=score_ir.tempoBpm,
                     ),
                 )
+        elif m_ir.clef:
+            m.insert(0.0, _create_clef(m_ir.clef))
         p.append(m)
 
     for sp in p_spanners:

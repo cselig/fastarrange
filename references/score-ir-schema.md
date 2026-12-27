@@ -68,6 +68,7 @@
 - `articulation` *(optional)*: `"staccato" | "tenuto" | "accent" | "marcato" | "fermata"`
 - `dynamic` *(optional)*: `"ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" | "sfz"`
 - `lyric` *(optional)*: syllable string (e.g., `"Si-"`, `"lent"`)
+- `clef` *(measure-level, optional)*: `"treble" | "alto" | "tenor" | "bass"` for mid-piece clef changes (e.g., switching Cello to `"tenor"` clef for high passages and back to `"bass"`).
 - `bassEvents` *(measure-level, optional)*: left-hand bass staff events **only** for grand-staff instruments (`piano`, `organ`, `harpsichord`, `harp`, `marimba`).
 
 ## Rhythmic Readability Rules

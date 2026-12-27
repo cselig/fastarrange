@@ -35,6 +35,7 @@ class NoteEventIR(BaseModel):
 class MeasureIR(BaseModel):
     number: int = Field(..., ge=1)
     rehearsalMark: str | None = None
+    clef: Literal["treble", "alto", "tenor", "bass"] | None = None
     chordSymbols: list[str] = Field(default_factory=list)
     events: list[NoteEventIR] = Field(default_factory=list)
     bassEvents: list[NoteEventIR] | None = None
