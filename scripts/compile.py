@@ -104,6 +104,9 @@ def main() -> None:
             "parts": part_files,
         },
     }
+    (out_dir / "compile-meta.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
     print(json.dumps(summary, indent=2))
     if args.strict and not res.valid:
         sys.exit(2)

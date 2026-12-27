@@ -102,3 +102,15 @@ Present clickable `file://` links to the user for:
 - **MuseScore / MusicXML files** (`*-full-score.mxl`, `parts/*.mxl`, and `.musicxml`)
 - **Audio Preview MP3** (`*.mp3`) and **Standard MIDI** (`*.mid`)
 - Plus a concise summary of the researched source, chosen key/tempo, and any transpositions applied.
+
+## Step 8: Publish to the iPad Web App (Optional / When Configured)
+
+If `FASTARRANGE_WEB_URL` and `FASTARRANGE_PUBLISH_TOKEN` are configured (or the user asks to publish to their iPad viewer), upload the arrangement bundle live to Vercel Blob:
+
+```bash
+<SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/publish.py <output_dir>
+```
+
+- When `FASTARRANGE_WEB_URL` is set (or `--url <https://...>` is passed), `publish.py` uploads each PDF, MusicXML/MXL, MP3, and `manifest.json` to `/api/publish/*` and prints a live `viewerUrl` ready to open on an iPad.
+- Pass `--local` (or omit `FASTARRANGE_WEB_URL`) to publish directly into `web/public/library/` for local preview.
+
