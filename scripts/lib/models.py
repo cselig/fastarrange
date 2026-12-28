@@ -46,6 +46,10 @@ class PartIR(BaseModel):
     instrumentId: str
     name: str
     role: str = "harmony"
+    tablature: bool | None = Field(
+        default=None,
+        description="Render as TAB-only for supported fretted instruments (defaults to true for ukulele and guitars).",
+    )
     measures: list[MeasureIR] = Field(default_factory=list)
 
 

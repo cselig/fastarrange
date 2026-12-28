@@ -28,6 +28,7 @@ from music21 import (
 )
 
 from .instruments import InstrumentSpec, get_instrument_spec, get_range_for_difficulty
+from .tablature import apply_tablature_to_musicxml, should_render_as_tab
 from .models import (
     CompiledPartOutput,
     CompileRequest,
@@ -541,11 +542,21 @@ def _create_clef(clef_name: str) -> clef.Clef:
     return clef.TrebleClef()
 
 
-def _export_score_to_xml_and_mxl(sc: stream.Score) -> tuple[str, str]:
+def _export_score_to_xml_and_mxl(
+    sc: stream.Score,
+    tab_part_map: dict[int, str] | None = None,
+    is_written_transposed: bool = True,
+) -> tuple[str, str]:
     with tempfile.TemporaryDirectory(dir="/tmp") as tmpdir:
         xml_path = Path(tmpdir) / "score.musicxml"
         sc.write("musicxml", fp=str(xml_path))
         xml_text = xml_path.read_text(encoding="utf-8")
+        if tab_part_map:
+            xml_text = apply_tablature_to_musicxml(
+                xml_text,
+                part_index_to_instrument=tab_part_map,
+                is_written_transposed=is_written_transposed,
+            )
 
         mxl_path = Path(tmpdir) / "score.mxl"
         container_xml = (
@@ -793,6 +804,8 @@ def compile_score(req: CompileRequest) -> CompileResponse:
 
     playback_meta: list[tuple[str, str, str]] = []
     compiled_parts: list[CompiledPartOutput] = []
+    tab_part_map: dict[int, str] = {}
+    staff_cursor = 0
 
     for rank, (_, part_ir) in enumerate(ordered_parts):
         if not part_ir.measures:
@@ -878,7 +891,18 @@ def compile_score(req: CompileRequest) -> CompileResponse:
                 layout.StaffGroup(list(single_score.parts), name=part_ir.name, symbol="brace", barTogether=True),
             )
 
-        part_xml, part_mxl_b64 = _export_score_to_xml_and_mxl(single_score)
+        is_tab = should_render_as_tab(spec.id, part_ir.tablature)
+        if is_tab:
+            for offset in range(len(transposed_staves)):
+                tab_part_map[staff_cursor + offset] = spec.id
+        staff_cursor += len(transposed_staves)
+
+        part_tab_map = {offset: spec.id for offset in range(len(transposed_staves))} if is_tab else None
+        part_xml, part_mxl_b64 = _export_score_to_xml_and_mxl(
+            single_score,
+            tab_part_map=part_tab_map,
+            is_written_transposed=True,
+        )
         compiled_parts.append(
             CompiledPartOutput(
                 partId=part_ir.id,
@@ -890,8 +914,16 @@ def compile_score(req: CompileRequest) -> CompileResponse:
             )
         )
 
-    concert_xml, concert_mxl_b64 = _export_score_to_xml_and_mxl(concert_score)
-    transposed_xml, transposed_mxl_b64 = _export_score_to_xml_and_mxl(transposed_score)
+    concert_xml, concert_mxl_b64 = _export_score_to_xml_and_mxl(
+        concert_score,
+        tab_part_map=tab_part_map or None,
+        is_written_transposed=False,
+    )
+    transposed_xml, transposed_mxl_b64 = _export_score_to_xml_and_mxl(
+        transposed_score,
+        tab_part_map=tab_part_map or None,
+        is_written_transposed=True,
+    )
     midi_b64 = _export_score_to_midi_b64(concert_score)
     playback_events, total_duration = _extract_playback_events(
         concert_score, playback_meta, score_ir.tempoBpm
