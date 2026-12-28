@@ -231,6 +231,7 @@ def publish_remote(
 
     slug = manifest["id"]
     url_map: dict[str, str] = {}
+    cache_bust = str(int(dt.datetime.now(dt.timezone.utc).timestamp()))
 
     with httpx.Client(timeout=120.0) as client:
         for rel_path, local_path in files:
@@ -250,7 +251,9 @@ def publish_remote(
                     f"Upload failed for {rel_path} (HTTP {resp.status_code}): {resp.text}"
                 )
             payload = resp.json()
-            url_map[rel_path] = payload["url"]
+            raw_url = payload["url"]
+            sep = "&" if "?" in raw_url else "?"
+            url_map[rel_path] = f"{raw_url}{sep}v={cache_bust}"
 
         final_manifest = rewrite_manifest_urls(manifest, url_map)
         m_resp = client.post(
