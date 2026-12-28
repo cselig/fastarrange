@@ -57,7 +57,8 @@ async function listBlobArrangements(): Promise<ArrangementManifest[]> {
     const fetched = await Promise.all(
       manifestBlobs.map(async (blob) => {
         try {
-          const res = await fetch(blob.url, { cache: "no-store" });
+          const bust = new Date(blob.uploadedAt).getTime();
+          const res = await fetch(`${blob.url}?t=${bust}`, { cache: "no-store" });
           if (!res.ok) return null;
           return (await res.json()) as ArrangementManifest;
         } catch {
@@ -126,7 +127,8 @@ export async function getArrangement(
     const page = await list({ prefix: targetPath, limit: 10 });
     const exact = page.blobs.find((b) => b.pathname === targetPath);
     if (!exact) return null;
-    const res = await fetch(exact.url, { cache: "no-store" });
+    const bust = new Date(exact.uploadedAt).getTime();
+    const res = await fetch(`${exact.url}?t=${bust}`, { cache: "no-store" });
     if (!res.ok) return null;
     return (await res.json()) as ArrangementManifest;
   }
@@ -156,6 +158,7 @@ export async function saveArrangementFile(
       access: "public",
       addRandomSuffix: false,
       allowOverwrite: true,
+      cacheControlMaxAge: 60,
       contentType: resolvedType,
     });
     return { relPath, url: blob.url };
@@ -184,6 +187,7 @@ export async function saveArrangementManifest(
       access: "public",
       addRandomSuffix: false,
       allowOverwrite: true,
+      cacheControlMaxAge: 60,
       contentType: "application/json",
     });
     return { id: slug, url: blob.url };
