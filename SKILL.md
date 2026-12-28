@@ -15,6 +15,12 @@ Produce playable, publication-grade sheet music arrangements for any custom ense
 
 All helper scripts live inside this skill's directory (`SKILL_DIR`, the folder containing this `SKILL.md`).
 
+## Step 0: Copyright Check (Fail Fast)
+
+If the user requested a song by title **without** supplying their own MIDI, MusicXML, MXL, or ABC file, check immediately whether the piece is under copyright (e.g., modern popular songs, film/Broadway soundtracks, or works not yet in the public domain).
+- **If the piece is copyrighted (or you determine during Step 2 that no public-domain score exists because it is under copyright)**: **stop immediately**. Do **not** run `setup.sh`, do **not** scrape copyrighted sheet music, and do **not** generate, compile, engrave, render, or publish a stylistic or original substitute.
+- Warn the user right away that the piece cannot be arranged because of copyright restrictions, let them know they can either provide their own MIDI/MusicXML/ABC file to re-arrange or request a public-domain work instead, and terminate.
+
 ## Step 1: Ensure Toolchain Is Ready (Idempotent)
 
 Check whether `.venv/bin/python` and `node_modules/verovio` exist inside `SKILL_DIR`. If not, run:
@@ -35,7 +41,7 @@ bash <SKILL_DIR>/scripts/setup.sh
    <SKILL_DIR>/.venv/bin/python <SKILL_DIR>/scripts/research.py analyze --corpus "<corpus_id>"
    # or --url "<public_domain_symbolic_url>"
    ```
-3. **Copyrighted modern popular songs**: Never scrape copyrighted sheet music files. Use `search_web` or MusicBrainz metadata only for public musicological facts (key, tempo, meter, form, harmonic style), inform the user transparently that it is a stylistic arrangement (or invite them to supply a MIDI/MusicXML/ABC file for exact re-arrangement).
+3. **Copyrighted works**: Never scrape copyrighted sheet music files, and never silently or proactively substitute an original "stylistic" arrangement. As soon as you recognize that a piece cannot be arranged due to copyright, warn the user clearly and terminate immediately (inviting them to supply their own MIDI/MusicXML/ABC file or choose a public-domain piece).
 
 ### Option B — User supplied a local MIDI, MusicXML, MXL, or ABC file
 Analyze it directly:
