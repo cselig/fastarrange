@@ -582,6 +582,31 @@ def _export_score_to_midi_b64(sc: stream.Score) -> str:
     for cs in list(midi_score.recurse().getElementsByClass(harmony.ChordSymbol)):
         if cs.activeSite is not None:
             cs.activeSite.remove(cs)
+
+    # Propagate right-hand dynamics to grand-staff left-hand parts in the MIDI copy
+    # so piano/harp/organ LH velocities follow the score's dynamic arc without
+    # duplicating printed dynamic markings on the bass staff.
+    parts_by_id = {p.id: p for p in midi_score.parts if isinstance(p.id, str)}
+    for pid, rh_part in parts_by_id.items():
+        if not pid.endswith("-rh"):
+            continue
+        lh_part = parts_by_id.get(f"{pid[:-3]}-lh")
+        if lh_part is None:
+            continue
+        rh_measures = {m.number: m for m in rh_part.getElementsByClass(stream.Measure)}
+        for lh_m in lh_part.getElementsByClass(stream.Measure):
+            rh_m = rh_measures.get(lh_m.number)
+            if rh_m is None:
+                continue
+            existing_offsets = {
+                round(float(d.offset), 4)
+                for d in lh_m.getElementsByClass(dynamics.Dynamic)
+            }
+            for d in rh_m.getElementsByClass(dynamics.Dynamic):
+                off = round(float(d.offset), 4)
+                if off not in existing_offsets and d.value:
+                    lh_m.insert(float(d.offset), dynamics.Dynamic(d.value))
+
     with tempfile.TemporaryDirectory(dir="/tmp") as tmpdir:
         midi_path = Path(tmpdir) / "score.mid"
         midi_score.write("midi", fp=str(midi_path))
